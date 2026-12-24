@@ -1,0 +1,2 @@
+*.nmea -text
+*.bin binary

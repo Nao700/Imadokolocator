@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="back">#181B20</color>
+    <color name="card">#22262D</color>
+    <color name="border">#363C46</color>
+    <color name="text">#ECEFF4</color>
+    <color name="sub">#A9B2C0</color>
+    <color name="dim">#7C8593</color>
+    <color name="good">#5CCB8A</color>
+    <color name="wait">#E8B04A</color>
+    <color name="bad">#FF8A80</color>
+    <color name="pota">#5CCB8A</color>
+    <color name="sota">#8DB4FF</color>
+</resources>

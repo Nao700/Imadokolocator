@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:descendantFocusability="beforeDescendants"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:minHeight="40dp">
+        <TextView android:id="@+id/status" style="@style/Line" android:layout_width="0dp" android:layout_weight="1" android:minHeight="40dp" android:gravity="center_vertical" />
+        <TextView android:id="@+id/time" style="@style/Line" android:layout_width="wrap_content" android:layout_marginStart="8dp" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/Card" android:layout_marginTop="0dp">
+        <TextView style="@style/Line" android:text="グリッドロケーター" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView android:id="@+id/grid" style="@style/Value" android:layout_width="0dp" android:layout_weight="1" android:textSize="56sp" android:includeFontPadding="false" />
+            <Button android:id="@+id/copy" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="コピー" android:textColor="@color/sota" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/Card">
+        <TextView style="@style/Label" android:text="現在地" />
+        <TextView android:id="@+id/place" style="@style/Value" />
+        <TextView android:id="@+id/position" style="@style/Line" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/Card">
+        <TextView android:id="@+id/number_label" style="@style/Label" />
+        <TextView android:id="@+id/number" style="@style/Value" android:textSize="32sp" />
+        <TextView android:id="@+id/number_sub" style="@style/Line" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/Card">
+        <TextView android:id="@+id/pota_label" style="@style/Label" />
+        <TextView android:id="@+id/pota_ref" style="@style/Value" />
+        <TextView android:id="@+id/pota_name" style="@style/Line" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/Card">
+        <TextView style="@style/Label" android:text="SOTA（水平距離からの推定）" />
+        <TextView android:id="@+id/sota_ref" style="@style/Value" />
+        <TextView android:id="@+id/sota_name" style="@style/Line" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/Card">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <Switch android:id="@+id/jlog" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:text="JLOG へ送る" android:textColor="@color/text" android:textSize="16sp" />
+            <Button android:id="@+id/target" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="送り先…" android:textColor="@color/sota" />
+        </LinearLayout>
+        <TextView android:id="@+id/jlog_status" style="@style/Line" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/near_label" style="@style/Line" android:layout_marginTop="16dp" android:layout_marginStart="4dp" android:textSize="16sp" android:textStyle="bold" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+        <Spinner android:id="@+id/radius" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:contentDescription="一覧の範囲" />
+        <CheckBox android:id="@+id/pota" android:layout_width="wrap_content" android:layout_height="48dp" android:text="POTA" android:textColor="@color/text" />
+        <CheckBox android:id="@+id/sota" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginStart="8dp" android:text="SOTA" android:textColor="@color/text" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="0dp">
+        <TextView android:id="@+id/lists" style="@style/Label" android:layout_width="0dp" android:layout_weight="1" />
+        <Button android:id="@+id/update" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="更新" android:textColor="@color/sota" />
+    </LinearLayout>
+</LinearLayout>

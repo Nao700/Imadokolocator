@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A pin on the squares of the grid locator. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#66FFFFFF" android:strokeWidth="2"
+        android:pathData="M0,27H108M0,54H108M0,81H108M27,0V108M54,0V108M81,0V108" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M54,28A18,18 0,0 0,36 46C36,59 54,80 54,80S72,59 72,46A18,18 0,0 0,54 28ZM54,39A7,7 0,1 1,54 53A7,7 0,1 1,54 39Z" />
+</vector>

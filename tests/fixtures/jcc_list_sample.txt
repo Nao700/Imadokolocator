@@ -1,0 +1,8 @@
+JCC list (test)
+
+北海道 01
+  0101    Sapporo             札幌
+* 0199    Gone                消滅      "Jan.1,2000"
+東 京  10
+  100101 Chiyoda         千代田
+  1002   Hachioji             八王子

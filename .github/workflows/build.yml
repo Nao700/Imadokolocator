@@ -1,0 +1,222 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: cmake -B build
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: python -m unittest discover -s tests
+        env:
+          PYTHONUTF8: "1"
+      # The data files are not part of this: see docs/data-sources.md.
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: imadoko-windows
+          path: build/apps/windows/Release/imadoko.exe
+      # Starts the app on real Windows in both colour modes and checks how much
+      # of the window is light. The screenshots are kept with the run.
+      - name: Check light and dark mode
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class Win {
+            [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr w, out Rect r);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr w, IntPtr dc, uint flags);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr wp, IntPtr lp); }'
+          # Saves the client area; returns the share of light pixels and the colour in the corner.
+          function Shot($window, $name) {
+            $r = New-Object Win+Rect
+            [Win]::GetClientRect($window, [ref]$r) | Out-Null
+            $bmp = New-Object Drawing.Bitmap $r.R, $r.B
+            $g = [Drawing.Graphics]::FromImage($bmp)
+            $dc = $g.GetHdc()
+            [Win]::PrintWindow($window, $dc, 3) | Out-Null   # client area, full content
+            $g.ReleaseHdc($dc)
+            $bmp.Save("$PWD/shots/$name.png")
+            $light = 0; $n = 0
+            for ($y = 0; $y -lt $r.B; $y += 3) { for ($x = 0; $x -lt $r.R; $x += 3) {
+              $n++; if ($bmp.GetPixel($x, $y).GetBrightness() -gt 0.7) { $light++ } } }
+            $share = [math]::Round(100 * $light / $n, 1)
+            $corner = $bmp.GetPixel(3, 3).Name
+            Write-Output "::notice::$name`: $($r.R)x$($r.B), $share% light, background $corner" | Out-Host
+            # In the window with the reports: the list's header, right of the last column.
+            $end = $bmp.GetPixel(12 + [math]::Max(380, [math]::Floor($r.R * 2 / 5)) - 6, 22).GetBrightness()
+            return @($share, $corner, $end)
+          }
+          $app = 'build/apps/windows/Release'
+          python tools/data/build_data.py --n03 tests/fixtures/n03_sample.geojson --jcc tests/fixtures/jcc_sample.csv --pota tests/fixtures/pota_sample.csv --sota tests/fixtures/sota_sample.csv --a10 tests/fixtures/a10_sample.geojson --park-map tests/fixtures/parks_sample.csv --out "$app/data" --today 2026-12-21
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          New-Item $key -Force | Out-Null
+          New-Item shots -ItemType Directory -Force | Out-Null
+          # A stand-in for JLOG listens to the place that the app sends.
+          New-Item "$env:APPDATA/imadoko-locator" -ItemType Directory -Force | Out-Null
+          Set-Content "$env:APPDATA/imadoko-locator/settings.ini" "[app]`r`njlog=1" -Encoding ascii
+          $env:PYTHONUTF8 = '1'
+          $jlog = Start-Process python -ArgumentList 'tools/jlog/listen.py' -RedirectStandardOutput shots/jlog.txt -PassThru -NoNewWindow
+          foreach ($mode in 'light', 'dark') {
+            Set-ItemProperty $key AppsUseLightTheme ([int]($mode -eq 'light')) -Type DWord
+            $want = if ($mode -eq 'dark') { 'ff181b20' } else { 'fff2f4f7' }
+            # The second one has disaster reports, and their window with the map is opened.
+            foreach ($sample in 'ishizuchi', 'l1s_drill') {
+              $p = Start-Process "$app/imadoko.exe" -ArgumentList (Resolve-Path "samples/$sample.nmea") -PassThru
+              Start-Sleep $(if ($sample -eq 'l1s_drill') { 25 } else { 8 })
+              $p.Refresh()
+              if ($p.HasExited) { throw "$mode`: the app exited with $($p.ExitCode)" }
+              $window = $p.MainWindowHandle
+              $name = $mode
+              if ($sample -eq 'l1s_drill') {
+                [Win]::PostMessage($window, 0x111, [IntPtr]108, [IntPtr]::Zero) | Out-Null   # WM_COMMAND, IDC_ALERTS
+                Start-Sleep 3
+                $alerts = [Win]::FindWindow('ImadokoAlerts', [NullString]::Value)
+                if ($alerts -eq [IntPtr]::Zero) { throw "$mode`: no window with the reports" }
+                $name = "$mode-alerts"
+              }
+              $share, $corner, $end = Shot $(if ($sample -eq 'l1s_drill') { $alerts } else { $window }) $name
+              [Win]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null   # WM_CLOSE
+              if (-not $p.WaitForExit(5000)) { throw "$name`: the app did not close" }
+              if ($corner -ne $want) { throw "$name`: background $corner, expected $want" }
+              if ($mode -eq 'dark' -and $share -gt 5) { throw "$name`: $share% of the window is light" }
+              if ($name -eq 'dark-alerts' -and $end -gt 0.5) { throw "$name`: the end of the list header is light" }
+            }
+          }
+          Stop-Process $jlog
+          $sent = Get-Content shots/jlog.txt -Encoding utf8
+          Write-Output "::notice::JLOG: $($sent.Count - 1) messages, first: $($sent[1])" | Out-Host
+          if (-not ($sent -match "'TEST'.*'MY_GRIDSQUARE': 'PM63ns'")) { throw 'the place was not sent to JLOG' }
+          if ($sent[-1] -notmatch "'OFF'") { throw 'the end was not sent to JLOG' }
+          # The same over the LAN protocol, and the dialog with its settings.
+          Set-Content "$env:APPDATA/imadoko-locator/settings.ini" "[app]`r`njlog=1`r`njlog_lan=1`r`nlan_code=0123-4567-89AB-CDE4`r`nlan_address=127.0.0.1" -Encoding ascii
+          $jlog = Start-Process python -ArgumentList 'tools/jlog/listen.py --lan 0123-4567-89AB-CDE4' -RedirectStandardOutput shots/lan.txt -PassThru -NoNewWindow
+          $p = Start-Process "$app/imadoko.exe" -ArgumentList (Resolve-Path 'samples/ishizuchi.nmea') -PassThru
+          Start-Sleep 12
+          $p.Refresh()
+          $window = $p.MainWindowHandle
+          Shot $window 'lan' | Out-Null
+          [Win]::PostMessage($window, 0x111, [IntPtr]110, [IntPtr]::Zero) | Out-Null   # WM_COMMAND, IDC_JLOG_TARGET
+          Start-Sleep 2
+          $dialog = [Win]::FindWindow([NullString]::Value, 'JLOG への送り先')
+          if ($dialog -eq [IntPtr]::Zero) { throw 'no dialog for the target' }
+          Shot $dialog 'lan-dialog' | Out-Null
+          [Win]::PostMessage($dialog, 0x111, [IntPtr]2, [IntPtr]::Zero) | Out-Null   # IDCANCEL
+          Start-Sleep 1
+          [Win]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null   # WM_CLOSE
+          if (-not $p.WaitForExit(5000)) { throw 'lan: the app did not close' }
+          Start-Sleep 1
+          Stop-Process $jlog
+          $sent = Get-Content shots/lan.txt -Encoding utf8
+          Write-Output "::notice::LAN: $($sent.Count - 1) messages, last: $($sent[-1])" | Out-Host
+          if (-not ($sent -match "'TEST'.*'MY_GRIDSQUARE': 'PM63ns'")) { throw 'the place was not sent over the LAN' }
+          if ($sent[-1] -notmatch "'OFF'") { throw 'the end was not sent over the LAN' }
+          # A stand-in for WSJT-X, which the app finds by the name of its process.
+          $python = python -c 'import sys; print(sys.base_prefix)'
+          Copy-Item "$python/python.exe" "$python/wsjtx.exe"
+          Set-Content "$env:APPDATA/imadoko-locator/settings.ini" "[app]`r`nwsjtx=1`r`nwsjtx_replay=1" -Encoding ascii
+          $wsjtx = Start-Process "$python/wsjtx.exe" -ArgumentList 'tools/wsjtx/listen.py' -RedirectStandardOutput shots/wsjtx.txt -PassThru -NoNewWindow
+          $p = Start-Process "$app/imadoko.exe" -ArgumentList (Resolve-Path 'samples/ishizuchi.nmea') -PassThru
+          Start-Sleep 8
+          $p.Refresh()
+          $window = $p.MainWindowHandle
+          Set-Clipboard 'before'
+          [Win]::PostMessage($window, 0x111, [IntPtr]112, [IntPtr]::Zero) | Out-Null   # WM_COMMAND, IDC_COPY_GRID
+          Start-Sleep 1
+          $copied = Get-Clipboard
+          Shot $window 'wsjtx' | Out-Null
+          [Win]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null   # WM_CLOSE
+          if (-not $p.WaitForExit(5000)) { throw 'wsjtx: the app did not close' }
+          Stop-Process $wsjtx
+          Remove-Item "$env:APPDATA/imadoko-locator/settings.ini"
+          $sent = Get-Content shots/wsjtx.txt -Encoding utf8
+          Write-Output "::notice::WSJT-X: $($sent[-1]), clipboard: $copied" | Out-Host
+          if (-not ($sent -match "2 11 \[b'WSJT-X', b'PM63ns'\]")) { throw 'the grid was not sent to WSJT-X' }
+          if ($copied -ne 'PM63ns') { throw 'the grid was not copied' }
+      # Without a list of parks, the app fetches both lists by itself; here from this machine.
+      - name: Check the download of the lists
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = 'build/apps/windows/Release'
+          $dir = "$env:APPDATA/imadoko-locator"
+          python tools/data/build_data.py --sota tests/fixtures/sota_sample.csv --out "$app/data" --today 2026-12-21
+          $server = Start-Process python -ArgumentList 'tests/serve_lists.py' -RedirectStandardOutput shots/lists.txt -PassThru -NoNewWindow
+          Set-Content "$dir/settings.ini" "[app]`r`npota_url=http://127.0.0.1:8765/pota`r`nsota_url=http://127.0.0.1:8765/sota" -Encoding ascii
+          $p = Start-Process "$app/imadoko.exe" -PassThru
+          for ($i = 0; $i -lt 40 -and -not ((Test-Path "$dir/pota.bin") -and (Test-Path "$dir/sota.bin")); $i++) { Start-Sleep 0.5 }
+          Start-Sleep 1
+          $p.Refresh()
+          if ($p.HasExited) { throw "the app exited with $($p.ExitCode)" }
+          Stop-Process $p
+          Stop-Process $server
+          $today = Get-Date -Format yyyyMMdd
+          foreach ($kind in 'pota', 'sota') {
+            build/Release/imdk_spots.exe $kind "tests/fixtures/$($kind)_sample.csv" "$kind.bin" $today
+            if ((Get-FileHash "$kind.bin").Hash -ne (Get-FileHash "$dir/$kind.bin").Hash) { throw "$kind`: not the list that was sent" }
+          }
+          if (-not (Select-String -Quiet compressed shots/lists.txt)) { throw 'the app did not ask for a compressed list' }
+          Remove-Item "$dir/*"
+          Write-Output '::notice::The app fetched both lists'
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: screenshots
+          path: shots
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Made-up places, not the real data: see docs/data-sources.md.
+      - run: python3 tools/data/build_data.py --n03 tests/fixtures/n03_sample.geojson --jcc tests/fixtures/jcc_sample.csv --pota tests/fixtures/pota_sample.csv --sota tests/fixtures/sota_sample.csv --a10 tests/fixtures/a10_sample.geojson --park-map tests/fixtures/parks_sample.csv --out out --today 2026-12-21
+      - run: cmake -B build -DIMDK_JNI=ON && cmake --build build --parallel
+      - run: ./gradlew assembleDebug testDebugUnitTest lintDebug
+        working-directory: apps/android
+      # Runs the app in the emulator, with a stand-in for JLOG on this machine.
+      - name: Check the app
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"   # else the two programs look in different places
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-34;default;x86_64'
+          yes | sdkmanager emulator platform-tools "$image" > sdk.log 2>&1 || true   # `yes` is cut off
+          echo no | avdmanager create avd -n test -k "$image" -d pixel_6
+          emulator -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
+          for i in $(seq 80); do
+            kill -0 $! || break
+            [ "$(adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && break
+            sleep 3
+          done
+          [ "$(adb shell getprop sys.boot_completed)" = 1 ] || { echo "::error::no emulator: $({ adb devices; tail -c 500 sdk.log; tail -c 1500 emulator.log; } | tr '\n\r' '  ')"; exit 1; }
+          python3 tests/android/check_app.py apps/android/app/build/outputs/apk/debug/app-debug.apk 35.01 139.01 PM95ma みなと市
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            shots
+            apps/android/app/build/reports

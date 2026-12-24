@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">いまどこロケーター</string>
+    <string name="sources">市区町村と自然公園の区域：「国土数値情報（行政区域データ、自然公園地域データ）」（国土交通省）を加工して作成\n公園と山頂：POTA（pota.app）と SOTA（sota.org.uk）の公式リスト\n方位は真北基準です。POTA と SOTA の判定は推定です。運用の前に公式の情報で確かめてください\nv%s　出典とライセンスの全文（タップで表示）</string>
+</resources>

@@ -1,0 +1,10 @@
+raw/
+out/
+__pycache__/
+*.pyc
+data/jcc_jcg.csv
+build*/
+dist/
+*.jks
+*.keystore
+signing.properties

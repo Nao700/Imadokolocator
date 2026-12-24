@@ -1,0 +1,4 @@
+SOTA Summits List (Date=01/12/2026)
+SummitCode,AssociationName,RegionName,SummitName,AltM,AltFt,GridRef1,GridRef2,Longitude,Latitude,Points,BonusPoints,ValidFrom,ValidTo,ActivationCount,ActivationDate,ActivationCall
+JA/ZZ-001,Japan,テスト,Tanigawa-yama 谷川山,1200,3937,139.1800,35.0900,139.1800,35.0900,6,3,01/01/2010,31/12/2099,10,01/11/2026,JA1XXX
+JA/ZZ-002,Japan,テスト,Retired-yama,800,2625,139.0500,35.0500,139.0500,35.0500,4,0,01/01/2010,31/12/2019,0,,

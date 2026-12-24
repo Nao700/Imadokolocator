@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The place is the header of the list, so that all of it scrolls together. -->
+<ListView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/list"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:divider="@color/border"
+    android:dividerHeight="1dp"
+    android:fitsSystemWindows="true"
+    android:footerDividersEnabled="false"
+    android:headerDividersEnabled="false" />
