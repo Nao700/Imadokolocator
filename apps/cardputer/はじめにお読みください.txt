@@ -1,0 +1,38 @@
+いまどこロケーター Cardputer 版 v@VERSION@
+
+M5Stack Cardputer ADV と GNSS 受信機で、現在地の市区町村名、グリッドロケーター、JCC / JCG、
+POTA、SOTA の番号を表示します。通信はせず、SD カードのデータだけで動きます。
+
+【入れ方】
+1. FAT32 の microSD カード（32 GB 以下）に、「SDカード」フォルダーの中の imadoko フォルダーをコピーします。
+2. Cardputer の電源を OFF にし、G0 ボタンを押しながら USB で PC につなぎ、つないだら放します。
+3. Chrome か Edge で https://espressif.github.io/esptool-js/ を開き、「Connect」で USB のポートを選びます。
+4. Flash Address を 0x0 にし、imadoko-cardputer-v@VERSION@.bin を選んで「Program」を押します。
+5. USB を抜き、SD カードを挿して電源を入れます。
+Launcher を使っている場合は、2〜4 の代わりに .bin を Launcher から入れられます。
+元のファームウェアには、M5Burner で書き戻せます。
+
+【受信機】
+Cardputer ADV の GNSS 付き Cap か、Grove ポートの UART（3.3 V、NMEA）の受信機を自動で見つけます。
+USB でしかつなげない受信機は使えません。
+受信機がなくても、D キーで SD カードの記録（石鎚山、災危通報の訓練）を再生できます。
+
+【POTA のリスト】
+再配布の条件が書かれていないため、この ZIP には入っていません。Windows 版を一度ネットにつないで起動すると、
+%APPDATA%\imadoko-locator に pota.bin ができます。SD カードの imadoko フォルダーへコピーしてください。
+
+【キー】
+1〜4、Tab：画面の切り替え　↑↓：選ぶ　Enter：詳しく見る　`：戻る　H：使い方
+R：周辺の範囲　B：明るさ　C：白黒の反転　V：音量　T：音のテスト　D：記録の再生
+
+【注意】
+- 番号の判定は推定です。運用の前に、公園の範囲やアクティベーションゾーンを公式の情報で確かめてください。
+- 災危通報（みちびき L1S）は、対応した受信機でだけ表示します。避難の判断をこの機器だけに頼らないでください。
+
+【データの出典】
+市区町村と自然公園の区域：「国土数値情報（行政区域データ、自然公園地域データ）」（国土交通省）を加工して作成
+山頂：Summits on the Air（sota.org.uk）の公式リスト
+JCC / JCG の番号：日本アマチュア無線連盟（JARL）が定めた番号を、市区町村のコードに対応づけた独自の表
+災危通報の地域：「予報区等GISデータ」（気象庁）を加工して作成（CC BY 4.0）
+災危通報のコード表：azarashi（MIT License, Copyright (c) 2022 NBTK）
+ライセンスの全文は THIRD_PARTY_NOTICES.md と licenses フォルダーにあります。

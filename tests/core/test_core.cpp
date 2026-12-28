@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "alert_log.h"
+#include "imdk/cached_source.h"
 #include "imdk/geo.h"
 #include "imdk/l1s_map.h"
 #include "imdk/lan_link.h"
@@ -14,6 +16,7 @@
 #include "imdk/parks.h"
 #include "imdk/sha256.h"
 #include "imdk/spots.h"
+#include "imdk/casic.h"
 #include "imdk/ubx.h"
 #include "imdk/wsjtx.h"
 #include "l1s_areas.h"
@@ -512,9 +515,111 @@ static void test_lan_link() {
     CHECK(s.last_datagram("OFF").empty() && !s.poll(now + 60000, d) && !s.receive(ack));
 }
 
+static void test_cached_source() {
+    struct Base : MemorySource {
+        using MemorySource::MemorySource;
+        int reads = 0;
+        bool broken = false;
+        bool read(uint32_t off, void* dst, size_t n) override {
+            ++reads;
+            return !broken && MemorySource::read(off, dst, n);
+        }
+    };
+    std::string data(3 * CachedSource::kBlock + 100, '\0');
+    for (size_t i = 0; i < data.size(); ++i) data[i] = static_cast<char>(i * 7 + i / 251);
+    Base base(data.data(), static_cast<uint32_t>(data.size()));
+    CachedSource c(base, 2);
+    CHECK(c.size() == data.size());
+    const auto same = [&](uint32_t off, size_t n) {
+        std::string got(n, '?');
+        return c.read(off, &got[0], n) && got == data.substr(off, n);
+    };
+    CHECK(same(10, 20) && same(4000, 90) && base.reads == 1);
+    CHECK(same(4090, 20) && base.reads == 2);                    // across two blocks
+    CHECK(same(0, 5) && same(12300, 88) && base.reads == 3);     // the short block at the end
+    CHECK(same(5, 5) && base.reads == 3);                        // the one used last was kept
+    CHECK(same(0, data.size()) && same(data.size() - 1, 1));
+    char byte;
+    const auto size = static_cast<uint32_t>(data.size());
+    CHECK(!c.read(size, &byte, 1) && !c.read(size - 1, data.data(), 2) && c.read(size, &byte, 0));
+    base.broken = true;
+    CHECK(!same(4096, 1));
+    base.broken = false;
+    CHECK(same(4096, 1));  // a failed read leaves nothing behind
+}
+
+// The list of reports of the Cardputer version.
+static void test_alert_log() {
+    const auto report = [](const char* key, AlertLevel level, uint32_t prefecture) {
+        L1sReport r;
+        r.key = r.text = key;
+        r.level = level;
+        r.kind = 1;
+        r.areas = {{AreaKind::Prefecture, prefecture}};
+        return r;
+    };
+    constexpr uint32_t start = 0xFFFFFF00u;  // millis() wraps around during the test
+    AlertLog log;
+    CHECK(!log.top() && !log.take_news(true));
+    log.set_place(38206, 33.77, 133.11);
+    CHECK(log.add(report("here", AlertLevel::Warning, 38), "", start));
+    CHECK(!log.add(report("here", AlertLevel::Warning, 38), "", start + 5));
+    CHECK(log.add(report("far", AlertLevel::Emergency, 13), "", start + 10));
+    CHECK(log.add(report("info", AlertLevel::Info, 38), "", start + 20));
+    CHECK(log.all().size() == 3 && log.all()[0].report.key == "info" && log.top()->report.key == "here");
+    const Alert* a = log.take_news(false);
+    CHECK(a && a->report.key == "here" && !log.take_news(false));
+    log.set_place(13101, 35.68, 139.77);  // moved to where the other one applies
+    a = log.take_news(false);
+    CHECK(a && a->report.key == "far" && !log.take_news(true));
+
+    log.expire(start + 599999);
+    CHECK(log.top() && log.top()->report.key == "far");
+    L1sReport off = report("off", AlertLevel::Info, 13);
+    off.cancelled = true;
+    CHECK(log.add(off, "", start + 1000) && log.all()[1].superseded && log.top()->report.key == "off");
+    log.expire(start + 601000);
+    CHECK(!log.top() && log.all().size() == 4);
+    for (int i = 0; i < 50; ++i) log.add(report(std::to_string(i).c_str(), AlertLevel::Info, 1), "", start);
+    CHECK(log.all().size() == 30 && log.all()[0].report.key == "49");
+}
+
+static void test_casic_setup() {
+    const auto hear = [](CasicL1sSetup& s, const std::string& body, uint32_t now) {
+        int sum = 0;
+        for (char c : body) sum ^= c;
+        char tail[8];
+        std::snprintf(tail, sizeof tail, "*%02X\r\n", sum);
+        for (char c : "$" + body + tail) s.feed(c, now);
+    };
+    const std::string ask = "$PCAS06,0*1B\r\n";
+    CasicL1sSetup other;  // another receiver: three questions, then silence
+    CHECK(other.poll(0) == ask && other.poll(500).empty() && other.poll(1000) == ask && other.poll(2000) == ask);
+    CHECK(other.poll(3000).empty() && other.poll(60000).empty() && other.version().empty() && !other.too_old());
+
+    CasicL1sSetup old;
+    hear(old, "GPTXT,01,01,02,SW=URANUS6,V6.3.2.0", 0);
+    CHECK(old.version() == "V6.3.2.0" && old.too_old() && old.poll(1000).empty());
+
+    CasicL1sSetup s;
+    CHECK(s.poll(0) == ask);
+    hear(s, "GPTXT,01,01,02,SW=URANUS6,V6.3.8.0", 100);
+    CHECK(!s.too_old() && !s.enabled(100) && s.poll(1000) == "$PCAS04,FF*29\r\n");
+    const std::string on = s.poll(2000);
+    CHECK(on.size() == 14 && on.substr(0, 2) == "\xBA\xCE" && on.back() == 1);
+    hear(s, "QZQSM,,", 3000);
+    CHECK(s.enabled(3000) && !s.enabled(9000));
+    hear(s, "QZQSM,,", 21900);
+    CHECK(s.poll(22000).empty());
+    CHECK(s.poll(60000) == "$PCAS04,FF*29\r\n");  // it went quiet: once more
+    for (char c : std::string("$QZQSM,,*00\r\n")) s.feed(c, 70000);
+    CHECK(!s.enabled(70000));
+}
+
 int main(int argc, char** argv) {
     test_l1s();
     test_l1s_setup();
+    test_casic_setup();
     test_operating_place();
     test_wsjtx();
     test_sha256();
@@ -527,6 +632,8 @@ int main(int argc, char** argv) {
     test_nmea_rejects();
     test_geo();
     test_bad_data();
+    test_cached_source();
+    test_alert_log();
     if (!failures) std::printf("all core tests passed\n");
     return failures != 0;
 }

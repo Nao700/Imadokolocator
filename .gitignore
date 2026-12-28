@@ -8,3 +8,5 @@ dist/
 *.jks
 *.keystore
 signing.properties
+.pio/
+shots/

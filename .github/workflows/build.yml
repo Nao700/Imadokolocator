@@ -220,3 +220,25 @@ jobs:
           path: |
             shots
             apps/android/app/build/reports
+  cardputer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio
+      - run: pio run -d apps/cardputer
+      # The same pages, drawn on this machine from made-up places.
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: cmake -B build -DIMDK_M5GFX="$PWD/apps/cardputer/.pio/libdeps/cardputer/M5GFX" && cmake --build build --parallel --target ui_shots
+      - run: |
+          python3 tools/data/build_data.py --n03 tests/fixtures/n03_sample.geojson --jcc tests/fixtures/jcc_sample.csv --pota tests/fixtures/pota_sample.csv --sota tests/fixtures/sota_sample.csv --a10 tests/fixtures/a10_sample.geojson --park-map tests/fixtures/parks_sample.csv --out out --today 2026-12-21
+          python3 tests/cardputer/check_ui.py build/ui_shots out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cardputer
+          path: |
+            shots
+            apps/cardputer/.pio/build/cardputer/firmware.factory.bin

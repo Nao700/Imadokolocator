@@ -9,6 +9,7 @@
 
 - **Windows 版**：ZIP を展開し、同梱の「はじめにお読みください.txt」に沿って起動してください。
 - **Android 版**：APK を端末で開いてインストールしてください。
+- **Cardputer 版**：ZIP を展開し、同梱の「はじめにお読みください.txt」に沿って、本体への書き込みと SD カードの準備をしてください。
 
 ## できること
 
@@ -48,7 +49,8 @@
    M5Stack 製品で ESP32 版を検証し、最後に Linux 版を仕上げる。
 
 進み具合：1 と 2 は完了、3 は Windows 版が完成し（災危通報を含む。測位と受信は実機で確認済み）、Android 版も実機で動作を確認しました。
-使い方とビルド方法は [docs/windows.md](docs/windows.md) と [docs/android.md](docs/android.md) を参照してください。
+4 は、M5Stack Cardputer ADV 用の Cardputer 版ができました（Cardputer ADV の実機で、GNSS 付きの Cap での測位と表示を確認済み）。
+使い方とビルド方法は [docs/windows.md](docs/windows.md)、[docs/android.md](docs/android.md)、[docs/cardputer.md](docs/cardputer.md) を参照してください。
 
 ## リポジトリの構成
 
@@ -58,17 +60,19 @@ docs/data-format.md    端末内データ（.bin）の形式
 data/                  JCC / JCG 対応表などの入力データと、災危通報の地図
 docs/windows.md        Windows 版の使い方とビルド方法
 docs/android.md        Android 版の使い方とビルド方法
+docs/cardputer.md      Cardputer 版（ESP32）の使い方とビルド方法
 docs/jlog-link.md      ログソフト JLOG へ運用地を送る電文
 docs/lan-link.md       LAN の別の機器の JLOG へ送る方法
 docs/wsjtx-link.md     WSJT-X へグリッドロケーターを送る方法
 core/                  共通コア（C++17。判定、方位と距離、NMEA、災危通報、運用地の送信）
 apps/windows/          Windows 版
 apps/android/          Android 版（Kotlin）
+apps/cardputer/        Cardputer 版（ESP32、PlatformIO）
 tools/data/            データ変換ツール（Python）
 tools/cli/             共通コアを使うコマンド（imdk_lookup、imdk_l1s、imdk_spots）
 tools/jlog/            JLOG の代わりに電文を受けるスクリプトと、LAN で見本を送るスクリプト
 tools/wsjtx/           WSJT-X の代わりにグリッドロケーターを受けるスクリプト
-tools/release/         Windows 版の配布用 ZIP を作るスクリプト
+tools/release/         Windows 版と Cardputer 版の配布用 ZIP を作るスクリプト
 samples/               動作確認用の NMEA 記録
 tests/                 変換ツールと共通コアのテスト
 THIRD_PARTY_NOTICES.md 災危通報のコード表と地図、実行ファイルに入るライブラリの出典とライセンス

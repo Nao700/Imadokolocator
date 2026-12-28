@@ -45,6 +45,13 @@ SOFTWARE.
   ZIP の `licenses/mingw-w64.txt` にあります。
 - Android 版の APK には、Kotlin 標準ライブラリ（[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)、JetBrains s.r.o. と貢献者）と、
   LLVM の libc++（Apache License 2.0 with LLVM Exceptions）が入ります。
+- Cardputer 版のファームウェアには、次のものが入ります。全文は `apps/cardputer/licenses`（ZIP では `licenses`）にあります。
+  M5GFX・M5Unified・M5Cardputer（MIT License、M5Stack）、LovyanGFX（FreeBSD License、lovyan03 ほか）、
+  日本語フォントの efont（3-clause BSD License、/efont/ The Electronic Font Open Laboratory）、
+  キーボードの読み取りに使う Adafruit TCA8418（BSD License、Adafruit Industries）、
+  [Arduino core for the ESP32](https://github.com/espressif/arduino-esp32)（LGPL-2.1）、
+  [ESP-IDF](https://github.com/espressif/esp-idf)（Apache License 2.0、Espressif Systems。FreeRTOS などを含む）。
+  このリポジトリのソースコードと `docs/cardputer.md` の手順で、ライブラリを差し替えて作り直せます。
 
 # 市区町村、公園、山頂のデータ
 
